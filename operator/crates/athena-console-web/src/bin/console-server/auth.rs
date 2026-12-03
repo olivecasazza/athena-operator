@@ -42,6 +42,11 @@ pub struct Auth {
 #[derive(Clone)]
 pub struct AuthState {
     issuer: String,
+    /// Where signing keys are fetched. Defaults to the issuer's certs
+    /// endpoint; `OIDC_JWKS_URL` points it at an in-cluster address when the
+    /// public issuer host sits behind an interactive gate (Cloudflare Access)
+    /// that a server cannot pass. Tokens are still checked against `issuer`.
+    jwks_url: String,
     client_id: String,
     /// console role -> token role strings, e.g. admin -> ["realm:admin"].
     role_mappings: Arc<HashMap<String, Vec<String>>>,
@@ -77,8 +82,11 @@ impl AuthState {
                     ("viewer".into(), vec!["realm:viewer".into()]),
                 ]),
             };
+        let jwks_url = std::env::var("OIDC_JWKS_URL")
+            .unwrap_or_else(|_| format!("{issuer}/protocol/openid-connect/certs"));
         let state = Self {
             issuer,
+            jwks_url,
             client_id,
             role_mappings: Arc::new(role_mappings),
             jwks: Arc::new(RwLock::new(JwksCache {
@@ -89,14 +97,14 @@ impl AuthState {
         };
         state.refresh_jwks().await?;
         eprintln!(
-            "auth: bearer auth enabled; issuer={} client_id={}",
-            state.issuer, state.client_id
+            "auth: bearer auth enabled; issuer={} jwks={} client_id={}",
+            state.issuer, state.jwks_url, state.client_id
         );
         Ok(Some(state))
     }
 
     fn jwks_url(&self) -> String {
-        format!("{}/protocol/openid-connect/certs", self.issuer)
+        self.jwks_url.clone()
     }
 
     async fn refresh_jwks(&self) -> anyhow::Result<()> {
@@ -330,6 +338,7 @@ mod tests {
         // Build a minimal state without network access.
         let state = AuthState {
             issuer: "https://auth.example.test/realms/master".into(),
+            jwks_url: "https://auth.example.test/realms/master/protocol/openid-connect/certs".into(),
             client_id: "athena-console".into(),
             role_mappings: Arc::new(HashMap::from([(
                 "admin".into(),
@@ -369,6 +378,7 @@ mod contract_tests {
             jsonwebtoken::DecodingKey::from_rsa_components(TEST_N_B64.trim(), "AQAB").unwrap();
         AuthState {
             issuer: "https://auth.example.test/realms/master".into(),
+            jwks_url: "https://auth.example.test/realms/master/protocol/openid-connect/certs".into(),
             client_id: "athena-console".into(),
             role_mappings: Arc::new(HashMap::from([
                 ("admin".into(), vec!["realm:admin".into()]),
