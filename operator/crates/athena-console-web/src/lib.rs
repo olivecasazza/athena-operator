@@ -422,6 +422,9 @@ a { color:var(--color-secondary); }
 .admin-toggle { margin-left:auto; }
 .btn:hover { border-color:var(--color-secondary); }
 .section-label { font-size:var(--body-size); color:var(--color-text); margin:.5rem 0 .25rem; }
+/* Outcomes stacks three charts in one panel; panel-kit sizes a chart to fill
+   its panel, so each takes its natural height here instead. */
+.outcomes .pk-chart { height:auto; }
 /* The Grafana embed tracks the panel's height instead of a fixed 340px, so
    resizing/maximizing the panel actually gives the dashboard more room (it is
    ~1400px tall and scrolls internally otherwise). 100% resolves against

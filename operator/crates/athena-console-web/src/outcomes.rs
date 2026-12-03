@@ -95,6 +95,7 @@ pub fn outcomes_view(experiments: &[ResourceSummary]) -> Element {
     let histogram = runtime_minutes(experiments).binned();
     let noop = EventHandler::new(|_| {});
     rsx! {
+        div { class: "outcomes",
         div { class: "view-head",
             h2 { "Outcomes" }
             p { "What the fleet's experiments came to, read from Experiment status." }
@@ -114,6 +115,7 @@ pub fn outcomes_view(experiments: &[ResourceSummary]) -> Element {
         }
         div { class: "section-label", "Runtime" }
         {panel_kit::widgets::content_view(ContentView::Histogram { histogram: &histogram, unit: "min" }, 0, noop)}
+        }
     }
 }
 
