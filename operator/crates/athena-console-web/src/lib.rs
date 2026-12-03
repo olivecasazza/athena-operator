@@ -19,6 +19,7 @@ mod api;
 mod auth;
 mod auth_flow;
 mod curator;
+mod outcomes;
 pub mod models;
 mod review;
 mod tables;
@@ -95,6 +96,8 @@ pub enum Panel {
     /// the navigation record. Like every other panel it carries no data —
     /// the current level lives in `research_nav` (see [`App`]).
     Research,
+    /// Fleet outcomes: lifecycle funnel, objective by template, runtime.
+    Outcomes,
 }
 
 impl PanelKind for Panel {
@@ -113,6 +116,7 @@ impl PanelKind for Panel {
             Panel::ReportCurator => "Report Curator",
             Panel::Reports => "Reports",
             Panel::Research => "Research",
+            Panel::Outcomes => "Outcomes",
         }
     }
 }
@@ -165,6 +169,7 @@ fn default_layout() -> Vec<PanelWin<Panel>> {
             (Panel::Templates, 480.0),
             (Panel::Benchmarks, 320.0),
             (Panel::RuntimeProfiles, 260.0),
+            (Panel::Outcomes, 620.0),
         ],
     )
 }
@@ -209,6 +214,11 @@ static RESEARCH_VIEWS: ViewsSpec<Panel> = ViewsSpec {
             name: "Reports",
             mode: Mode::Tiling,
             panels: &[(Panel::Reports, 2, 4), (Panel::ReportCurator, 2, 4)],
+        },
+        ViewPreset {
+            name: "Outcomes",
+            mode: Mode::Tiling,
+            panels: &[(Panel::Outcomes, 2, 4), (Panel::Research, 2, 4)],
         },
         ViewPreset {
             name: "Catalog",
@@ -638,6 +648,7 @@ pub fn App() -> Element {
 
         match kind {
             Panel::ReviewResults => review::results_view(snap, selected),
+            Panel::Outcomes => outcomes::outcomes_view(&snap.experiments),
             Panel::ReviewEvidence => {
                 let inspect_ws = review_ws.clone();
                 let campaign_ws = review_ws.clone();

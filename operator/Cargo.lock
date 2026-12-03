@@ -254,6 +254,7 @@ dependencies = [
  "panel-kit-core",
  "parking_lot 0.12.5",
  "reqwest",
+ "rstest",
  "schemars",
  "serde",
  "serde_json",
@@ -1710,6 +1711,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "037711b3d59c33004d3856fbdc83b99d4ff37a24768fa1be9ce3538a1cde4393"
 
 [[package]]
+name = "futures-timer"
+version = "3.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af43fadb8a98512d547e37b4e92e0ced13e205c061b87b4623eff01d918d6968"
+
+[[package]]
 name = "futures-util"
 version = "0.3.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1809,6 +1816,12 @@ name = "glam"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "151665d9be52f9bb40fc7966565d39666f2d1e69233571b71b87791c7e0528b3"
+
+[[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "gloo-net"
@@ -3490,8 +3503,8 @@ dependencies = [
 
 [[package]]
 name = "panel-kit"
-version = "1.2.0"
-source = "git+https://github.com/ocasazza/panel-kit?rev=321a7a40b73ae92a0941396551fc16f5c93af1ea#321a7a40b73ae92a0941396551fc16f5c93af1ea"
+version = "2.1.0"
+source = "git+https://github.com/olivecasazza/panel-kit?rev=142cebdf82aa355341d640c9a853072cdab72c3e#142cebdf82aa355341d640c9a853072cdab72c3e"
 dependencies = [
  "dioxus",
  "gloo-storage",
@@ -3507,8 +3520,8 @@ dependencies = [
 
 [[package]]
 name = "panel-kit-core"
-version = "1.2.0"
-source = "git+https://github.com/ocasazza/panel-kit?rev=321a7a40b73ae92a0941396551fc16f5c93af1ea#321a7a40b73ae92a0941396551fc16f5c93af1ea"
+version = "2.1.0"
+source = "git+https://github.com/olivecasazza/panel-kit?rev=142cebdf82aa355341d640c9a853072cdab72c3e#142cebdf82aa355341d640c9a853072cdab72c3e"
 dependencies = [
  "serde",
  "serde_json",
@@ -3516,8 +3529,8 @@ dependencies = [
 
 [[package]]
 name = "panel-kit-grammar"
-version = "1.2.0"
-source = "git+https://github.com/ocasazza/panel-kit?rev=321a7a40b73ae92a0941396551fc16f5c93af1ea#321a7a40b73ae92a0941396551fc16f5c93af1ea"
+version = "2.1.0"
+source = "git+https://github.com/olivecasazza/panel-kit?rev=142cebdf82aa355341d640c9a853072cdab72c3e#142cebdf82aa355341d640c9a853072cdab72c3e"
 dependencies = [
  "panel-kit-core",
  "pest",
@@ -4173,6 +4186,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 
 [[package]]
+name = "relative-path"
+version = "1.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
+
+[[package]]
 name = "reqwest"
 version = "0.12.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4231,6 +4250,36 @@ name = "roxmltree"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+[[package]]
+name = "rstest"
+version = "0.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fc39292f8613e913f7df8fa892b8944ceb47c247b78e1b1ae2f09e019be789d"
+dependencies = [
+ "futures-timer",
+ "futures-util",
+ "rstest_macros",
+ "rustc_version",
+]
+
+[[package]]
+name = "rstest_macros"
+version = "0.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f168d99749d307be9de54d23fd226628d99768225ef08f6ffb52e0182a27746"
+dependencies = [
+ "cfg-if",
+ "glob",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "relative-path",
+ "rustc_version",
+ "syn",
+ "unicode-ident",
+]
 
 [[package]]
 name = "rustc-hash"

@@ -43,8 +43,8 @@ required-features = ["server"]
 # Frontend — unconditional. These all host-compile for `cargo check`; reqwest
 # auto-selects the browser fetch backend on wasm32 and a native backend on host.
 dioxus = { version = "0.6", features = ["web"] }
-panel-kit = { git = "https://github.com/ocasazza/panel-kit", rev = "321a7a40b73ae92a0941396551fc16f5c93af1ea" }
-panel-kit-core = { git = "https://github.com/ocasazza/panel-kit", rev = "321a7a40b73ae92a0941396551fc16f5c93af1ea" }
+panel-kit = { git = "https://github.com/olivecasazza/panel-kit", rev = "142cebdf82aa355341d640c9a853072cdab72c3e" }
+panel-kit-core = { git = "https://github.com/olivecasazza/panel-kit", rev = "142cebdf82aa355341d640c9a853072cdab72c3e" }
 # Match the wasm-bindgen CLI shipped by the panel-kit development shell.
 wasm-bindgen = "=0.2.121"
 serde = { workspace = true }
@@ -85,3 +85,6 @@ tower-http = { version = "0.6", features = ["fs"], optional = true }
 # network. `jwks_fetch_reaches_https` in auth.rs now guards it.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 reqwest = { version = "0.12", default-features = false, features = [ "json", "rustls-tls" ] }
+
+[dev-dependencies]
+rstest = "0.25"
