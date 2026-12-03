@@ -192,14 +192,35 @@ async fn list_campaigns(State(state): State<Arc<AppState>>) -> Response {
     // phase), and the load is humans clicking, not a hot loop.
     let campaigns: Api<ResearchCampaign> = Api::namespaced(state.client.clone(), &state.namespace);
     let experiments: Api<Experiment> = Api::namespaced(state.client.clone(), &state.namespace);
-    let (campaign_list, experiment_list) = match (
-        campaigns.list(&ListParams::default()).await,
-        experiments.list(&ListParams::default()).await,
-    ) {
+    let templates: Api<ExperimentTemplate> =
+        Api::namespaced(state.client.clone(), &state.namespace);
+    // Three lists, concurrently, whatever the campaign count. A template GET
+    // per campaign made this endpoint O(campaigns) round-trips: at 74
+    // campaigns it took 3-6 s, past the gym's landing-policy wait.
+    let lp = ListParams::default();
+    let (campaign_list, experiment_list, template_list) = tokio::join!(
+        campaigns.list(&lp),
+        experiments.list(&lp),
+        templates.list(&lp),
+    );
+    let (campaign_list, experiment_list) = match (campaign_list, experiment_list) {
         (Ok(c), Ok(e)) => (c, e),
         (Err(e), _) | (_, Err(e)) => {
             error!(%e, "failed to list campaigns/experiments");
             return internal("listing failed");
+        }
+    };
+    // A failed template list degrades every campaign's objective columns to
+    // nulls rather than failing the whole view.
+    let template_fields_by_name: BTreeMap<String, TemplateFields> = match template_list {
+        Ok(list) => list
+            .items
+            .iter()
+            .map(|t| (t.name_any(), template_fields(t)))
+            .collect(),
+        Err(e) => {
+            warn!(%e, "template list failed");
+            BTreeMap::new()
         }
     };
 
@@ -220,9 +241,15 @@ async fn list_campaigns(State(state): State<Arc<AppState>>) -> Response {
     let mut dtos = Vec::with_capacity(items.len());
     for campaign in &items {
         let name = campaign.name_any();
-        let (objective_metric, objective_goal, mode) =
-            campaign_template_fields(&state.client, &state.namespace, &campaign.spec.template_ref)
-                .await;
+        let (objective_metric, objective_goal, mode) = match template_fields_by_name
+            .get(&campaign.spec.template_ref)
+        {
+            Some(fields) => fields.clone(),
+            None => {
+                warn!(template = %campaign.spec.template_ref, campaign = %name, "template not found");
+                (None, None, None)
+            }
+        };
 
         let mut exps = by_campaign.remove(name.as_str()).unwrap_or_default();
         sort_experiments(&mut exps);
@@ -401,27 +428,34 @@ async fn list_reports(State(state): State<Arc<AppState>>) -> Response {
     .into_response()
 }
 
-/// objectiveMetric/objectiveGoal/mode live on the campaign's ExperimentTemplate,
-/// not the campaign; one GET per campaign fetches all three. A deleted template
-/// must degrade to nulls, not break the listing. `mode` comes from
-/// `spec.defaults["mode"]` — the template's declared stance, which the gym
-/// maps onto its pilot/gather/arena views.
+/// objectiveMetric/objectiveGoal/mode, which live on the campaign's
+/// ExperimentTemplate, not the campaign. `mode` comes from
+/// `spec.defaults["mode"]`: the template's declared stance, which the gym maps
+/// onto its pilot/gather/arena views.
+type TemplateFields = (Option<String>, Option<String>, Option<String>);
+
+fn template_fields(t: &ExperimentTemplate) -> TemplateFields {
+    (
+        Some(t.spec.objective.metric.clone()),
+        enum_name(&t.spec.objective.goal),
+        t.spec
+            .defaults
+            .get("mode")
+            .and_then(|v| v.as_str())
+            .map(String::from),
+    )
+}
+
+/// One campaign's template fields by GET. A deleted template degrades to
+/// nulls, never breaks the view.
 async fn campaign_template_fields(
     client: &Client,
     namespace: &str,
     template_ref: &str,
-) -> (Option<String>, Option<String>, Option<String>) {
+) -> TemplateFields {
     let templates: Api<ExperimentTemplate> = Api::namespaced(client.clone(), namespace);
     match templates.get(template_ref).await {
-        Ok(t) => (
-            Some(t.spec.objective.metric.clone()),
-            enum_name(&t.spec.objective.goal),
-            t.spec
-                .defaults
-                .get("mode")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-        ),
+        Ok(t) => template_fields(&t),
         Err(e) => {
             warn!(%e, template = %template_ref, "template fetch failed");
             (None, None, None)
