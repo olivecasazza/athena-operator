@@ -39,6 +39,7 @@ use kube::{Client, ResourceExt};
 use std::collections::HashMap;
 use std::process::Command;
 use tower_http::services::ServeDir;
+mod artifacts;
 mod auth;
 
 /// k8s `Time` → epoch-millis string (for scoping the Grafana embed).
@@ -261,7 +262,7 @@ async fn load_snapshot() -> anyhow::Result<ClusterSnapshot> {
         })
         .collect();
 
-    let experiments = exp_list
+    let mut experiments: Vec<ResourceSummary> = exp_list
         .items
         .into_iter()
         .map(|e| {
@@ -617,6 +618,8 @@ async fn load_snapshot() -> anyhow::Result<ClusterSnapshot> {
             }
         })
         .collect();
+
+    artifacts::keep_resolvable_figures(&mut experiments).await;
 
     Ok(ClusterSnapshot {
         experiments,

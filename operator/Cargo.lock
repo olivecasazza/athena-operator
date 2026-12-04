@@ -1483,7 +1483,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3504,7 +3504,7 @@ dependencies = [
 [[package]]
 name = "panel-kit"
 version = "2.1.0"
-source = "git+https://github.com/olivecasazza/panel-kit?rev=142cebdf82aa355341d640c9a853072cdab72c3e#142cebdf82aa355341d640c9a853072cdab72c3e"
+source = "git+https://github.com/olivecasazza/panel-kit?rev=6ba2c3029ff36c2def540802e43ee6f0b4fbf921#6ba2c3029ff36c2def540802e43ee6f0b4fbf921"
 dependencies = [
  "dioxus",
  "gloo-storage",
@@ -3521,7 +3521,7 @@ dependencies = [
 [[package]]
 name = "panel-kit-core"
 version = "2.1.0"
-source = "git+https://github.com/olivecasazza/panel-kit?rev=142cebdf82aa355341d640c9a853072cdab72c3e#142cebdf82aa355341d640c9a853072cdab72c3e"
+source = "git+https://github.com/olivecasazza/panel-kit?rev=6ba2c3029ff36c2def540802e43ee6f0b4fbf921#6ba2c3029ff36c2def540802e43ee6f0b4fbf921"
 dependencies = [
  "serde",
  "serde_json",
@@ -3530,7 +3530,7 @@ dependencies = [
 [[package]]
 name = "panel-kit-grammar"
 version = "2.1.0"
-source = "git+https://github.com/olivecasazza/panel-kit?rev=142cebdf82aa355341d640c9a853072cdab72c3e#142cebdf82aa355341d640c9a853072cdab72c3e"
+source = "git+https://github.com/olivecasazza/panel-kit?rev=6ba2c3029ff36c2def540802e43ee6f0b4fbf921#6ba2c3029ff36c2def540802e43ee6f0b4fbf921"
 dependencies = [
  "panel-kit-core",
  "pest",
@@ -3969,7 +3969,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4325,7 +4325,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6027,7 +6027,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
