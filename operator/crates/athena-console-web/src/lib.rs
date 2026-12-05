@@ -353,6 +353,9 @@ fn admin_layout() -> Vec<PanelWin<AdminPanel>> {
 const APP_CSS: &str = "
 :root {
   --color-primary:#93c5fd; --color-secondary:#f472b6;
+  /* panel-kit's accent role (chart fills, points, selection outlines)
+     follows Athena's pink instead of panel-kit's default green. */
+  --color-highlight:var(--color-secondary);
   --color-text-muted:#bdbdbd; --panel-radius:0; --badge-radius:0;
 }
 .ws-root :focus-visible { outline:2px solid var(--color-focus-ring); outline-offset:2px; }
