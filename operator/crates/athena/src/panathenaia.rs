@@ -97,6 +97,13 @@ struct ExperimentDto {
     // What THIS experiment declares; see experiment_dto for why no fallback.
     #[serde(skip_serializing_if = "Option::is_none")]
     mode: Option<String>,
+    // spec.lineage: the experiment this one derived from and how (Perturb,
+    // Seed, ...). The gym's policy history draws a campaign that continues
+    // another campaign's experiment as a fork off that campaign's lane.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relation: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -521,6 +528,8 @@ fn experiment_dto(exp: &Experiment, objective_metric: Option<&str>) -> Experimen
             .and_then(|s| s.environment.as_ref())
             .and_then(|e| e.image.as_deref())
             .map(short_image),
+        parent: exp.spec.lineage.as_ref().and_then(|l| l.parent.clone()),
+        relation: exp.spec.lineage.as_ref().and_then(|l| enum_name(&l.relation)),
     }
 }
 
