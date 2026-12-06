@@ -34,11 +34,19 @@ spec:
   image: ghcr.io/olivecasazza/spot-rapier-trainer:curriculum-v9@sha256:e6e4dada1f3c630a1fdab104bddc4232e582eaa0fc70365422278b52d5525ba0
   imagePullSecrets:
     - name: ghcr-pull
-  # Bundle + mode come from the template's per-stage command override; this
-  # profile carries only what every stage shares.
+  # Stage knobs arrive in ATHENA_EXPERIMENT_SPEC.parameters (templates have no
+  # command field); this profile carries only what every stage shares.
+  #
+  # --num-gpus 1 puts the RLlib learner on the GPU this profile reserves.
+  # train_curriculum.py defaults it to 0.0, so the learner trained on CPU and
+  # the reserved card idled (measured 2026-10-06: 0 % util, 5 MiB). Verified
+  # 2026-12-06 in this image: Ray reports GPU 1.0 and torch runs CUDA on both
+  # an RTX 4000 (hp01) and tyan01. Rollouts stay CPU-bound physics.
   command:
     - python3
     - train_curriculum.py
+    - --num-gpus
+    - "1"
   env:
     - name: GCS_BUCKET
       value: nixlab-spot-reruns
