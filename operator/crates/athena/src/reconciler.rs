@@ -24,6 +24,7 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use kube::ResourceExt;
 use kube::api::{Api, ListParams, Patch, PatchParams, PostParams};
 use kube::runtime::controller::Action;
+use kube::runtime::reflector::ObjectRef;
 use serde_json::{Value, json};
 use tracing::{info, warn};
 
@@ -980,8 +981,21 @@ async fn patch_experiment_status(
     ctx: Arc<Context>,
     ns: &str,
     name: &str,
-    status: ExperimentStatus,
+    mut status: ExperimentStatus,
 ) -> Result<(), Error> {
+    // `condition()` stamps "now"; keep the stored time for any condition whose
+    // type and status are unchanged. Otherwise every pass writes a new
+    // timestamp, and the write's watch event re-queues the Experiment.
+    let previous = ctx
+        .experiments
+        .get(&ObjectRef::new(name).within(ns))
+        .and_then(|e| e.status.as_ref().and_then(|s| s.conditions.clone()))
+        .unwrap_or_default();
+    for c in status.conditions.iter_mut().flatten() {
+        if let (Some(t), Some(s)) = (c.condition_type.as_deref(), c.status.as_deref()) {
+            c.last_transition_time = Some(ExperimentCondition::transition_time(&previous, t, s));
+        }
+    }
     let experiments: Api<Experiment> = Api::namespaced(ctx.client.clone(), ns);
     experiments
         .patch_status(
