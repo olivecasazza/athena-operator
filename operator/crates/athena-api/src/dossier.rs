@@ -1642,6 +1642,8 @@ mod tests {
                 inference_mesh: None,
                 inference_cluster: None,
                 canary: None,
+                proposer: None,
+                seed_experiment_ref: None,
             },
             status: Some(ResearchCampaignStatus {
                 best_experiment: Some("exp-b".into()),
