@@ -113,7 +113,7 @@ pub async fn read_scheduling(client: &Client) -> SchedulingSnapshot {
     let lp = ListParams::default();
 
     // ClusterQueues → pools.
-    let cqs = dyn_api(client, "kueue.x-k8s.io", "v1beta1", "ClusterQueue");
+    let cqs = dyn_api(client, "kueue.x-k8s.io", "v1beta2", "ClusterQueue");
     if let Ok(list) = cqs.list(&lp).await {
         for cq in list {
             let spec_flavors = cq
@@ -147,7 +147,7 @@ pub async fn read_scheduling(client: &Client) -> SchedulingSnapshot {
     }
 
     // Workloads → rows.
-    let wls = dyn_api(client, "kueue.x-k8s.io", "v1beta1", "Workload");
+    let wls = dyn_api(client, "kueue.x-k8s.io", "v1beta2", "Workload");
     if let Ok(list) = wls.list(&lp).await {
         for w in list {
             let admitted = w
@@ -199,7 +199,7 @@ pub async fn read_scheduling(client: &Client) -> SchedulingSnapshot {
                     .to_string(),
                 priority_class: w
                     .data
-                    .pointer("/spec/priorityClassName")
+                    .pointer("/spec/priorityClassRef/name")
                     .and_then(|p| p.as_str())
                     .unwrap_or("")
                     .to_string(),
