@@ -44,6 +44,25 @@ pub struct Condition {
     pub last_transition_time: Option<String>,
 }
 
+impl Condition {
+    /// This condition with `lastTransitionTime` carried over from `previous`
+    /// when a condition of the same type already had the same status. The
+    /// time moves only on a status change (the Kubernetes condition contract).
+    /// Stamping "now" on every pass made every status write a change, and
+    /// each write's watch event re-queued the object: a reconcile loop
+    /// limited only by its own latency.
+    pub fn keep_transition_time(mut self, previous: &[Condition]) -> Self {
+        if let Some(t) = previous
+            .iter()
+            .find(|p| p.condition_type == self.condition_type && p.status == self.status)
+            .and_then(|p| p.last_transition_time.clone())
+        {
+            self.last_transition_time = Some(t);
+        }
+        self
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema, Default, PartialEq, Eq)]
 pub enum ConditionStatus {
     #[default]

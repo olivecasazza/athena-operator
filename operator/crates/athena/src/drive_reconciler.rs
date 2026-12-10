@@ -1700,6 +1700,17 @@ async fn write_status(
     status.phase = Some(phase);
     status.observed_generation = drive.metadata.generation;
     status.controller_version = Some(env!("CARGO_PKG_VERSION").to_string());
+    // Each condition's time moves only when its status does: an unchanged
+    // status then patches to an identical object, which emits no watch event.
+    let previous = drive
+        .status
+        .as_ref()
+        .map(|s| s.conditions.as_slice())
+        .unwrap_or_default();
+    status.conditions = std::mem::take(&mut status.conditions)
+        .into_iter()
+        .map(|c| c.keep_transition_time(previous))
+        .collect();
     let mut patch = json!({ "status": status });
     // A merge patch CANNOT clear an optional key: `None` is skipped by serde,
     // so a finished or failed harness Job would leave

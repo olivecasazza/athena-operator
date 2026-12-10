@@ -36,8 +36,8 @@ use athena_api::benchmark_run::{
 use athena_api::common::{LocalObjectReference, TypedObjectReference};
 use athena_api::defaults::deep_merge;
 use athena_api::experiment::{
-    CheckpointPolicy, DerivationRelation, Experiment, ExperimentDecision, ExperimentLineage,
-    ExperimentPhase, ExperimentSpec, ParameterDelta,
+    CheckpointPolicy, DerivationRelation, Experiment, ExperimentCondition, ExperimentDecision,
+    ExperimentLineage, ExperimentPhase, ExperimentSpec, ParameterDelta,
 };
 use athena_api::experiment_template::{ExperimentTemplate, ObjectiveGoal, ObjectiveSpec};
 use athena_api::research_campaign::{
@@ -232,13 +232,24 @@ pub async fn reconcile(
     {
         let known: std::collections::HashSet<String> =
             exps.items.iter().map(|e| e.name_any()).collect();
-        let orphans: Vec<Experiment> = experiments
-            .list(&ListParams::default())
-            .await?
-            .items
-            .into_iter()
-            .filter(|e| e.spec.campaign_ref == name && !known.contains(&e.name_any()))
-            .collect();
+        // Orphans come from the Experiment controller's watch cache: a LIST of
+        // the whole namespace on every campaign reconcile was ~300 Mbit/s of
+        // API traffic. An orphan created since the last watch event is
+        // adopted on the next pass; before the cache's first sync, skip.
+        let orphans: Vec<Experiment> = if ctx.experiments.wait_until_ready().await.is_ok() {
+            ctx.experiments
+                .state()
+                .into_iter()
+                .filter(|e| {
+                    e.namespace().as_deref() == Some(ns.as_str())
+                        && e.spec.campaign_ref == name
+                        && !known.contains(&e.name_any())
+                })
+                .map(|e| (*e).clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
         for o in orphans {
             let on = o.name_any();
             let patch = json!({ "metadata": { "labels": { CAMPAIGN_LABEL: name } } });
@@ -888,13 +899,25 @@ pub async fn reconcile(
     // the first red pod gets muted, which is worse than no monitor.
     const MIN_TERMINAL_FOR_HEALTH: u32 = 3;
     let terminal = succeeded + failed;
+    // Each condition's time moves only when its status does: an unchanged
+    // status then patches to an identical object, which emits no watch event.
+    let previous_conditions = campaign
+        .status
+        .as_ref()
+        .and_then(|s| s.conditions.as_deref())
+        .unwrap_or_default();
     let health = |reason: &str, ok: bool, message: String| {
+        let status = if ok { "True" } else { "False" };
         json!({
             "type": "ExperimentsHealthy",
-            "status": if ok { "True" } else { "False" },
+            "status": status,
             "reason": reason,
             "message": message,
-            "lastTransitionTime": chrono::Utc::now().to_rfc3339(),
+            "lastTransitionTime": ExperimentCondition::transition_time(
+                previous_conditions,
+                "ExperimentsHealthy",
+                status,
+            ),
         })
     };
     let experiments_healthy = if canary_dead {
@@ -935,12 +958,17 @@ pub async fn reconcile(
                 "waiting for the vLLM RayJob to serve".to_string(),
             ),
         };
+        let status = if ok { "True" } else { "False" };
         conditions.push(json!({
             "type": "InferenceReady",
-            "status": if ok { "True" } else { "False" },
+            "status": status,
             "reason": reason,
             "message": message,
-            "lastTransitionTime": chrono::Utc::now().to_rfc3339(),
+            "lastTransitionTime": ExperimentCondition::transition_time(
+                previous_conditions,
+                "InferenceReady",
+                status,
+            ),
         }));
     }
     let mut status = json!({ "status": {

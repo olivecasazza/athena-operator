@@ -21,12 +21,17 @@ use athena_api::research_report::ResearchReport;
 use futures::StreamExt;
 use kube::{
     Api, Client,
-    runtime::{Controller, watcher::Config},
+    runtime::{Controller, reflector::Store, watcher::Config},
 };
 use tracing::{error, info};
 
 pub struct Context {
     pub client: Client,
+    /// The Experiment controller's watch cache. Reads that need every
+    /// Experiment (metrics, campaign adoption) come from here: a LIST per
+    /// reconcile moved the whole namespace through the API server ~25 times a
+    /// second, ~900 Mbit/s that saturated the home uplink via hetzner-cp.
+    pub experiments: Store<Experiment>,
 }
 
 #[tokio::main]
@@ -109,16 +114,20 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(metrics::serve(metrics_port));
 
     let client = Client::try_default().await?;
-    let ctx = Arc::new(Context {
-        client: client.clone(),
-    });
     let experiments: Api<Experiment> = Api::all(client.clone());
     let benchmark_runs: Api<BenchmarkRun> = Api::all(client.clone());
     let campaigns: Api<ResearchCampaign> = Api::all(client.clone());
     let drives: Api<ResearchDrive> = Api::all(client.clone());
-    let reports: Api<ResearchReport> = Api::all(client);
+    let reports: Api<ResearchReport> = Api::all(client.clone());
 
-    let experiment_controller = Controller::new(experiments, Config::default())
+    // Built first so its watch cache can go into the shared Context.
+    let experiment_controller = Controller::new(experiments, Config::default());
+    let ctx = Arc::new(Context {
+        client,
+        experiments: experiment_controller.store(),
+    });
+
+    let experiment_controller = experiment_controller
         .shutdown_on_signal()
         .run(reconciler::reconcile, reconciler::error_policy, ctx.clone())
         .for_each(|res| async move {

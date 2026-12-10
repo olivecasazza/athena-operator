@@ -112,12 +112,22 @@ pub async fn reconcile(experiment: Arc<Experiment>, ctx: Arc<Context>) -> Result
 }
 
 async fn update_experiment_metrics(ctx: Arc<Context>, ns: &str) -> Result<(), Error> {
-    let experiments: Api<Experiment> = Api::namespaced(ctx.client.clone(), ns);
+    // From the controller's watch cache, never a LIST: this runs on every
+    // Experiment reconcile. Before the first full watch sync the cache is
+    // partial, so wait rather than publish undercounts.
+    if ctx.experiments.wait_until_ready().await.is_err() {
+        return Ok(());
+    }
     let mut counts: BTreeMap<(String, String), f64> = BTreeMap::new();
 
     // Rebuild both gauges from scratch each pass so removed experiments drop out.
     metrics::EXPERIMENT_METRIC.reset();
-    for experiment in experiments.list(&ListParams::default()).await? {
+    for experiment in ctx
+        .experiments
+        .state()
+        .into_iter()
+        .filter(|e| e.namespace().as_deref() == Some(ns))
+    {
         let campaign = experiment.spec.campaign_ref.clone();
         let phase = experiment
             .status

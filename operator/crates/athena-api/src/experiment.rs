@@ -392,6 +392,27 @@ pub struct ExperimentCondition {
     pub last_transition_time: Option<String>,
 }
 
+impl ExperimentCondition {
+    /// `lastTransitionTime` for a condition about to be written: the stored
+    /// one's when a condition of this type already had this status, else now.
+    /// See `Condition::keep_transition_time`: stamping "now" unconditionally
+    /// turns every status write into a watch event that re-queues the object.
+    pub fn transition_time(
+        previous: &[ExperimentCondition],
+        condition_type: &str,
+        status: &str,
+    ) -> String {
+        previous
+            .iter()
+            .find(|c| {
+                c.condition_type.as_deref() == Some(condition_type)
+                    && c.status.as_deref() == Some(status)
+            })
+            .and_then(|c| c.last_transition_time.clone())
+            .unwrap_or_else(|| chrono::Utc::now().to_rfc3339())
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum ExperimentPhase {
@@ -410,4 +431,64 @@ pub enum ExperimentDecision {
     Keep,
     Discard,
     NeedsReview,
+}
+
+#[cfg(test)]
+mod condition_tests {
+    use super::ExperimentCondition;
+    use crate::common::{Condition, ConditionStatus};
+
+    const T0: &str = "2026-01-01T00:00:00+00:00";
+
+    #[test]
+    fn experiment_condition_time_moves_only_on_status_change() {
+        let previous = [ExperimentCondition {
+            condition_type: Some("ExperimentsHealthy".into()),
+            status: Some("True".into()),
+            last_transition_time: Some(T0.into()),
+            ..Default::default()
+        }];
+        assert_eq!(
+            ExperimentCondition::transition_time(&previous, "ExperimentsHealthy", "True"),
+            T0
+        );
+        assert_ne!(
+            ExperimentCondition::transition_time(&previous, "ExperimentsHealthy", "False"),
+            T0
+        );
+        assert_ne!(
+            ExperimentCondition::transition_time(&previous, "InferenceReady", "True"),
+            T0
+        );
+    }
+
+    #[test]
+    fn condition_keeps_time_only_for_same_type_and_status() {
+        let previous = [Condition {
+            condition_type: "Ready".into(),
+            status: ConditionStatus::True,
+            last_transition_time: Some(T0.into()),
+            ..Default::default()
+        }];
+        let fresh = |status| Condition {
+            condition_type: "Ready".into(),
+            status,
+            last_transition_time: Some("now".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            fresh(ConditionStatus::True)
+                .keep_transition_time(&previous)
+                .last_transition_time
+                .as_deref(),
+            Some(T0)
+        );
+        assert_eq!(
+            fresh(ConditionStatus::False)
+                .keep_transition_time(&previous)
+                .last_transition_time
+                .as_deref(),
+            Some("now")
+        );
+    }
 }
