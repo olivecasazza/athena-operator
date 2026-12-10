@@ -54,6 +54,11 @@ pub enum Error {
 pub async fn reconcile(run: Arc<BenchmarkRun>, ctx: Arc<Context>) -> Result<Action, Error> {
     let name = run.name_any();
     let ns = run.namespace().unwrap_or_else(|| "default".to_string());
+    let previous = run
+        .status
+        .as_ref()
+        .map(|s| s.conditions.as_slice())
+        .unwrap_or_default();
     if run.spec.suspend {
         patch_status(
             ctx,
@@ -71,6 +76,7 @@ pub async fn reconcile(run: Arc<BenchmarkRun>, ctx: Arc<Context>) -> Result<Acti
                 controller_version: Some(env!("CARGO_PKG_VERSION").to_string()),
                 ..Default::default()
             },
+            previous,
         )
         .await?;
         return Ok(Action::requeue(Duration::from_secs(60)));
@@ -100,7 +106,7 @@ pub async fn reconcile(run: Arc<BenchmarkRun>, ctx: Arc<Context>) -> Result<Acti
     {
         promote_experiment(ctx.clone(), &ns, &run, &suite, &status).await?;
     }
-    patch_status(ctx.clone(), &ns, &name, status).await?;
+    patch_status(ctx.clone(), &ns, &name, status, previous).await?;
     update_benchmark_metrics(ctx, &ns).await?;
 
     Ok(Action::requeue(Duration::from_secs(30)))
@@ -936,8 +942,16 @@ async fn patch_status(
     ctx: Arc<Context>,
     ns: &str,
     name: &str,
-    status: BenchmarkRunStatus,
+    mut status: BenchmarkRunStatus,
+    previous: &[Condition],
 ) -> Result<(), Error> {
+    // Keep each condition's lastTransitionTime unless its status changed, so
+    // an unchanged pass is a no-op write rather than a watch event.
+    status.conditions = status
+        .conditions
+        .into_iter()
+        .map(|c| c.keep_transition_time(previous))
+        .collect();
     Api::<BenchmarkRun>::namespaced(ctx.client.clone(), ns)
         .patch_status(
             name,
