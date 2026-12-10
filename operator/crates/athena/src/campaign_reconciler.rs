@@ -310,6 +310,12 @@ pub async fn reconcile(
         canary_decision.as_ref(),
     );
     let canary_dead = gate == CanaryGateAction::CanaryFailed;
+    // A campaign that has ended stays ended. Its budget counts the experiments
+    // that exist now, so deleting one put a finished campaign back under
+    // budget: it regenerated the deleted child, brought its inference mesh
+    // back up and went Running again (seen live with a max-1 campaign).
+    let prev_phase = campaign.status.as_ref().and_then(|s| s.phase.as_deref());
+    let finished = matches!(prev_phase, Some("Completed" | "CanaryFailed"));
 
     // 3. Evaluate: pick best by objective.
     //
@@ -551,7 +557,7 @@ pub async fn reconcile(
     // drain window; tear down only once nothing is left running.
     // A dead canary also ends the run: nothing further will ever be generated,
     // so the mesh must not idle forever behind a CanaryFailed campaign.
-    let all_done = (at_budget || canary_dead) && running == 0;
+    let all_done = (at_budget || canary_dead || finished) && running == 0;
     // Two backends: multi-node vLLM cluster (RayJob) wins if set, else single-node
     // mesh-llm (Deployment). Same lifecycle: ensure while active, tear down when
     // all experiments are terminal.
@@ -604,7 +610,13 @@ pub async fn reconcile(
     // The canary gate wraps around that: CreateCanary generates exactly the
     // canary, Hold/CanaryFailed generate nothing, Unblock is today's behavior
     // (and the only reachable arm when spec.canary is unset).
-    match gate {
+    // A finished campaign generates nothing, whatever its budget count says.
+    let generation_gate = if finished {
+        CanaryGateAction::Hold
+    } else {
+        gate
+    };
+    match generation_gate {
         CanaryGateAction::CreateCanary if mesh_ready => {
             if let Some(canary_spec) = &campaign.spec.canary {
                 let exp = build_canary_experiment(&campaign, &name, &ns, &template, canary_spec);
@@ -879,7 +891,9 @@ pub async fn reconcile(
     // CanaryFailed (nothing is deleted; the canary experiment and its
     // BenchmarkRun stay around as the record of WHY the recipe was vetoed).
     let new = created + u32::from(canary_created);
-    let phase = if canary_dead {
+    let phase = if let (true, Some(p)) = (finished, prev_phase) {
+        p
+    } else if canary_dead {
         "CanaryFailed"
     } else if at_budget {
         "Completed"
