@@ -232,13 +232,24 @@ pub async fn reconcile(
     {
         let known: std::collections::HashSet<String> =
             exps.items.iter().map(|e| e.name_any()).collect();
-        let orphans: Vec<Experiment> = experiments
-            .list(&ListParams::default())
-            .await?
-            .items
-            .into_iter()
-            .filter(|e| e.spec.campaign_ref == name && !known.contains(&e.name_any()))
-            .collect();
+        // Orphans come from the Experiment controller's watch cache: a LIST of
+        // the whole namespace on every campaign reconcile was ~300 Mbit/s of
+        // API traffic. An orphan created since the last watch event is
+        // adopted on the next pass; before the cache's first sync, skip.
+        let orphans: Vec<Experiment> = if ctx.experiments.wait_until_ready().await.is_ok() {
+            ctx.experiments
+                .state()
+                .into_iter()
+                .filter(|e| {
+                    e.namespace().as_deref() == Some(ns.as_str())
+                        && e.spec.campaign_ref == name
+                        && !known.contains(&e.name_any())
+                })
+                .map(|e| (*e).clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
         for o in orphans {
             let on = o.name_any();
             let patch = json!({ "metadata": { "labels": { CAMPAIGN_LABEL: name } } });
