@@ -470,6 +470,40 @@ async fn campaign_template_fields(
     }
 }
 
+/// The public policy bucket the gym fetches from.
+const POLICY_BUCKET: &str = "nixlab-spot-reruns/policies/";
+
+/// The policy download, advertised only when one exists: the trainer
+/// reported exporting it under the experiment's name (`policies_exported >=
+/// 1`), or recorded uploading it to the policy bucket (`artifacts.onnxUri`;
+/// a local path means nothing was uploaded). A URL with nothing behind it
+/// breaks the gym's model loader instead of degrading.
+fn policy_url(name: &str, policies_exported: Option<f64>, onnx_uri: Option<&str>) -> Option<String> {
+    let public = |path: &str| format!("https://storage.googleapis.com/{POLICY_BUCKET}{path}");
+    if policies_exported.is_some_and(|n| n >= 1.0) {
+        return Some(public(&format!("{name}/walk_policy.onnx")));
+    }
+    onnx_uri?.strip_prefix("gs://")?.strip_prefix(POLICY_BUCKET).map(public)
+}
+
+#[cfg(test)]
+mod policy_url_tests {
+    use super::policy_url;
+
+    #[test]
+    fn an_uploaded_or_reported_policy_is_advertised_a_local_or_private_one_is_not() {
+        let at = |p: &str| Some(format!("https://storage.googleapis.com/nixlab-spot-reruns/policies/{p}"));
+        assert_eq!(policy_url("a", Some(1.0), None), at("a/walk_policy.onnx"));
+        assert_eq!(
+            policy_url("b", None, Some("gs://nixlab-spot-reruns/policies/b/walk_policy.onnx")),
+            at("b/walk_policy.onnx")
+        );
+        assert_eq!(policy_url("c", Some(0.0), Some("/tmp/spot_rapier_policy.onnx")), None);
+        assert_eq!(policy_url("d", None, Some("gs://nixlab-game-backups/d.onnx")), None);
+        assert_eq!(policy_url("e", None, None), None);
+    }
+}
+
 fn experiment_dto(exp: &Experiment, objective_metric: Option<&str>) -> ExperimentDto {
     // Mode is what THIS experiment declares in spec.parameters — no fallback
     // to the campaign's template default. The BFF reports what each object
@@ -496,18 +530,11 @@ fn experiment_dto(exp: &Experiment, objective_metric: Option<&str>) -> Experimen
         }
     }
 
-    // Advertise the policy download only when the trainer actually exported
-    // one (`policies_exported >= 1`); a URL with nothing behind it breaks the
-    // gym's model loader instead of degrading.
-    let onnx_url = status
-        .and_then(|s| s.metrics.get("policies_exported"))
-        .and_then(|v| v.as_f64())
-        .filter(|&n| n >= 1.0)
-        .map(|_| {
-            format!(
-                "https://storage.googleapis.com/nixlab-spot-reruns/policies/{name}/walk_policy.onnx"
-            )
-        });
+    let onnx_url = policy_url(
+        &name,
+        status.and_then(|s| s.metrics.get("policies_exported")).and_then(|v| v.as_f64()),
+        status.and_then(|s| s.artifacts.as_ref()).and_then(|a| a.onnx_uri.as_deref()),
+    );
 
     let filmstrip_url = status
         .and_then(|s| s.artifacts.as_ref())
