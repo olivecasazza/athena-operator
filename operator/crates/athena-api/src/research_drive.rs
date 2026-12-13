@@ -323,6 +323,11 @@ pub struct DriveLimits {
     /// at most these values before creation.
     #[serde(default)]
     pub campaign_budget: CampaignBudgetLimit,
+    /// Experiments each campaign the drive creates runs at once (the
+    /// campaign's `spec.concurrency`). Serial arms leave capacity idle: one at
+    /// a time, no Athena job ran for 55% of 2026-12-06..13.
+    #[serde(default = "default_campaign_concurrency")]
+    pub campaign_concurrency: u32,
 }
 
 impl Default for DriveLimits {
@@ -331,6 +336,7 @@ impl Default for DriveLimits {
             max_active_branches: default_max_active_branches(),
             max_campaigns: default_max_campaigns(),
             campaign_budget: CampaignBudgetLimit::default(),
+            campaign_concurrency: default_campaign_concurrency(),
         }
     }
 }
@@ -340,6 +346,9 @@ fn default_max_active_branches() -> u32 {
 }
 fn default_max_campaigns() -> u32 {
     100
+}
+fn default_campaign_concurrency() -> u32 {
+    3
 }
 
 /// Per-campaign budget ceiling applied to every proposed campaign.
