@@ -1605,7 +1605,7 @@ async fn build_campaign(
         },
         spec: ResearchCampaignSpec {
             template_ref: template_ref.to_string(),
-            concurrency: 1,
+            concurrency: spec.limits.campaign_concurrency,
             budget: CampaignBudget {
                 max_experiments,
                 max_duration,

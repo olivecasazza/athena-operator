@@ -1292,6 +1292,7 @@
                         "maxDuration": "48h",
                         "maxExperiments": 12
                       },
+                      "campaignConcurrency": 3,
                       "maxActiveBranches": 2,
                       "maxCampaigns": 100
                     },
@@ -1318,6 +1319,13 @@
                           "maxExperiments"
                         ],
                         "type": "object"
+                      },
+                      "campaignConcurrency": {
+                        "default": 3,
+                        "description": "Experiments each campaign the drive creates runs at once (the campaign's `spec.concurrency`). Serial arms leave capacity idle: one at a time, no Athena job ran for 55% of 2026-12-06..13.",
+                        "format": "uint32",
+                        "minimum": 0.0,
+                        "type": "integer"
                       },
                       "maxActiveBranches": {
                         "default": 2,
