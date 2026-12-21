@@ -251,7 +251,7 @@ dependencies = [
  "k8s-openapi",
  "kube",
  "panel-kit",
- "panel-kit-core",
+ "panel-kit-core 2.4.0",
  "parking_lot 0.12.5",
  "reqwest",
  "schemars",
@@ -3496,7 +3496,7 @@ dependencies = [
  "dioxus",
  "gloo-storage",
  "js-sys",
- "panel-kit-core",
+ "panel-kit-core 1.2.0",
  "panel-kit-grammar",
  "serde",
  "serde_json",
@@ -3515,11 +3515,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "panel-kit-core"
+version = "2.4.0"
+source = "git+https://github.com/ocasazza/panel-kit?rev=a273695ead50f6013cf857becffeb3cdc9b36b89#a273695ead50f6013cf857becffeb3cdc9b36b89"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "panel-kit-grammar"
 version = "1.2.0"
 source = "git+https://github.com/ocasazza/panel-kit?rev=321a7a40b73ae92a0941396551fc16f5c93af1ea#321a7a40b73ae92a0941396551fc16f5c93af1ea"
 dependencies = [
- "panel-kit-core",
+ "panel-kit-core 1.2.0",
  "pest",
  "pest_meta",
  "pest_vm",
