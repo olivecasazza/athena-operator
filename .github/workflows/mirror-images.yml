@@ -36,6 +36,9 @@ jobs:
           REFS: |
             athena-console:auth
             athena-operator:latest
+            athena-operator:condtimes-540a2ce@sha256:e56b651f99414422ebef9242c30ec99ebda2543d07dac0681a4693f8e1162150
+            spot-rapier-trainer@sha256:04efa7c136d26b3b69a4f48276cc8dcbf54f46fee30bfdf40f5bcbe383d3622f
+            spot-rapier-trainer@sha256:e937881be4f2dda89a23f72851cc33e49f299f5573ef6358c7ea8b817f4b38bf
             athena-console:console-e24ab62c@sha256:ddaa7ad127544393a01319d64f69fb5e95b5c5ea858dce6086571669b43a43f3
             athena-operator:bffonnx-8f6bbda@sha256:522683621e5c548bd66f012f96c2339975cc834f78431aa848232e94e8efdb5f
             dionysus-operator:latest@sha256:e39d21bc1e1a3a4a6681e3eed07a786fcf03e5cfa43c106100364689f1b2cd2e
