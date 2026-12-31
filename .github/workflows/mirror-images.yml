@@ -1,0 +1,32 @@
+name: mirror-images
+on:
+  push:
+    branches: [ci/mirror-images]
+permissions:
+  packages: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check which images the job token can read
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REFS: |
+            athena-console:console-e24ab62c@sha256:ddaa7ad127544393a01319d64f69fb5e95b5c5ea858dce6086571669b43a43f3
+            athena-operator:bffonnx-8f6bbda@sha256:522683621e5c548bd66f012f96c2339975cc834f78431aa848232e94e8efdb5f
+            imgen:1ecc30f
+            nvidia-device-plugin@sha256:16c4edd5099cb1e8f16184b99eac67e562b1a89e8a104e4407d2ed70ee8bd3a9
+            paperclip-ops:runner-20261020-2
+            spot-gym:hunt1-b3e6390-0c552bad@sha256:788c305cf429d3db951e3ac92144b872d5e953121c87722219aa7cf3f70195fd
+            spot-rapier-trainer:arena-spot-class-f53d4cf@sha256:66172674d7460748df2e5b176a9e2fd19d27bbf529d080896502e39b4c380d57
+            spot-rapier-trainer@sha256:30da98e35511738ecfc195da27e1ecba4f799b68c390651991f0940bde51e268
+            spot-soft-bench:14c3fb8@sha256:a295697558180f13b5a260037f861ef17734b74e4f6e8b51510870430ce2355e
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          for ref in $REFS; do
+            name=${ref%%[:@]*}
+            case $ref in *@*) want=${ref#*@} ;; *) want=${ref#*:} ;; esac
+            bearer=$(curl -s -H "Authorization: Basic $auth" "https://ghcr.io/token?scope=repository:olivecasazza/$name:pull&service=ghcr.io" | jq -r '.token // empty')
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bearer" -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/olivecasazza/$name/manifests/$want")
+            echo "::notice title=probe::$name $code"
+          done
