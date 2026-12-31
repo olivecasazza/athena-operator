@@ -34,6 +34,8 @@ jobs:
           EVENT_NAME: ${{ github.event.registry_package.name }}
           EVENT_TAG: ${{ github.event.registry_package.package_version.container_metadata.tag.name }}
           REFS: |
+            athena-console:auth
+            athena-operator:latest
             athena-console:console-e24ab62c@sha256:ddaa7ad127544393a01319d64f69fb5e95b5c5ea858dce6086571669b43a43f3
             athena-operator:bffonnx-8f6bbda@sha256:522683621e5c548bd66f012f96c2339975cc834f78431aa848232e94e8efdb5f
             dionysus-operator:latest@sha256:e39d21bc1e1a3a4a6681e3eed07a786fcf03e5cfa43c106100364689f1b2cd2e
