@@ -1,19 +1,116 @@
+# Mirrors private ghcr.io/olivecasazza images into the private Artifact Registry
+# the nixlab cluster pulls from. Publishing an image runs it for that image; a
+# push to ci/mirror-images copies every image nixlab references. The Google
+# service account trusts main and that branch only (nixlab nix/tofu/gcp,
+# image-mirror-wif). A package is readable here once its "Manage Actions access"
+# setting lists this repository.
 name: mirror-images
 on:
+  registry_package:
+    types: [published]
   push:
     branches: [ci/mirror-images]
 permissions:
+  packages: read
   id-token: write
 jobs:
-  subject:
+  mirror:
+    if: github.event_name == 'push' || github.event.registry_package.package_version.container_metadata.tag.name != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
-      - run: |
-          t=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=probe" | jq -r .value)
-          echo "::notice title=sub::$(echo "$t" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq -c '{sub,ref,repository,workflow_ref}')"
       - id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           token_format: access_token
+          access_token_lifetime: 3600s
           workload_identity_provider: projects/943444128204/locations/global/workloadIdentityPools/github-actions-pool/providers/github-actions-provider
           service_account: image-mirror@casazza-identity.iam.gserviceaccount.com
+      - name: Copy images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+          DEST: us-central1-docker.pkg.dev/casazza-identity/nixlab-private
+          EVENT_NAME: ${{ github.event.registry_package.name }}
+          EVENT_TAG: ${{ github.event.registry_package.package_version.container_metadata.tag.name }}
+          REFS: |
+            athena-console:console-e24ab62c@sha256:ddaa7ad127544393a01319d64f69fb5e95b5c5ea858dce6086571669b43a43f3
+            athena-operator:bffonnx-8f6bbda@sha256:522683621e5c548bd66f012f96c2339975cc834f78431aa848232e94e8efdb5f
+            dionysus-operator:latest@sha256:e39d21bc1e1a3a4a6681e3eed07a786fcf03e5cfa43c106100364689f1b2cd2e
+            imgen:1ecc30f
+            imgen:1ecc30f@sha256:dc180bbd26ddd81d8c9c3803e93289aeb53da4867846615d5930d31611dba4cc
+            nvidia-device-plugin@sha256:16c4edd5099cb1e8f16184b99eac67e562b1a89e8a104e4407d2ed70ee8bd3a9
+            paperclip-ops:runner-20261020-2
+            spot-gym:hunt1-b3e6390-0c552bad@sha256:788c305cf429d3db951e3ac92144b872d5e953121c87722219aa7cf3f70195fd
+            spot-rapier-trainer:arena-spot-class-f53d4cf@sha256:66172674d7460748df2e5b176a9e2fd19d27bbf529d080896502e39b4c380d57
+            spot-rapier-trainer:autotelic-4fa8a28@sha256:428cb5a7bc5e7921707518ec20b13327035bd8eec4d251f4aa496487cc456d39
+            spot-rapier-trainer:hillclimb-0ce36e0@sha256:208d0e21017130c177a37c93e6f1fd5e231b2513ab2067aadd4791c992dab8a8
+            spot-rapier-trainer:hillclimb-0dfe205@sha256:db0c5dd8e04519f246f21e848601b435cd10f510d6a98c4c2da7495fcf6781fc
+            spot-rapier-trainer:hillclimb-1542a88@sha256:f46aebb39208030cc031b5e4f2cd0a4345807b207c44c58dcce6816accdef459
+            spot-rapier-trainer:hillclimb-6f490ed@sha256:4f4faf68e7b62af21b81188c8c6369992d95fb7b51bf189d7a8163b341127211
+            spot-rapier-trainer:hillclimb-97d2df7@sha256:5d1c9b1b970f242b079a5aeb16b3036db5cddccc10a11768cde3121509f4b1da
+            spot-rapier-trainer:hillclimb-99c2b8e@sha256:fa97a4e12555d9f9da03405a140feb87d2a67422ac7b90955b9a06929ff0e205
+            spot-rapier-trainer:hillclimb-a2c00cf@sha256:fc59614268d84a1a406fe5adc1dc783ac8b2a30e4cd288c6dcc2a5ca5606d2fe
+            spot-rapier-trainer:hillclimb-a50b367@sha256:40a4196fa3446c79a76162ec90d538540720c6897027e861760a1df21af4c99e
+            spot-rapier-trainer:hillclimb-b0832fc@sha256:9652261071ea80bb979fee431c71bd2b9c68dd328079ad6905f0fcd9806aa212
+            spot-rapier-trainer:hillclimb-d8a5062@sha256:8ee528178537804c9ecf99dde1dcc16bbf3824b19550dca583a18a99b86b4101
+            spot-rapier-trainer:hillclimb-e485f61@sha256:bafc23d28b13e20e454479a1f78c3274be41919c6777259d882e4d24e163988e
+            spot-rapier-trainer:hillclimb-f091ed3@sha256:37cdd14776d2383c88a131bf76d8985875f0d4d660e2a1397a1791d61ce7ccb8
+            spot-rapier-trainer:metric-audit-cpu-b8f57cf@sha256:a0c696d771176a03f7f7cad07c92ad8752ba256a928ee87c272ecfbba7694672
+            spot-rapier-trainer:rapier036-107591a@sha256:59c36f21ab8061884e60ada1c47660eac5110a4688615944e929d2ed7717218d
+            spot-rapier-trainer:rapier036-13d62b1@sha256:ccee2e4635644d0ece73a8bd65db5efd00043a91344b67734da7430a3dd80c7a
+            spot-rapier-trainer:rapier036-26aa56c@sha256:d3fff29be114087ce520dbf62798b4b41b5955d356e85b51f0bb7b751bb2da45
+            spot-rapier-trainer:rapier036-294b6f3@sha256:0eaf9eefe55157b06fbaa364ec60bf9f4b6977d513c19c175d472da2b888fdc6
+            spot-rapier-trainer:rapier036-2bfc831-hc@sha256:65d690731ca71c8eebba11b99702bc0787a33ef696c148fca321fa18fd01127f
+            spot-rapier-trainer:rapier036-4e410ae@sha256:627e7d4ebe138b0ad8b1e45031ce7e4f18900d6e8105e46da920783bc92ae085
+            spot-rapier-trainer:rapier036-5ad3d80-hc@sha256:159b1f92b17bb6594320af6d2071899aa74eae78034b53d1eea3dd8b0ac8b7ce
+            spot-rapier-trainer:rapier036-6634e9a@sha256:b007098dc6d8fe12876405f4fcf9ed170884265f2ed401453b483c99a7e93de7
+            spot-rapier-trainer:rapier036-8e4f005@sha256:3d6d565cb61e00c8877419023c10b434cdbb43daa0284b4e9b9d3994171c35e4
+            spot-rapier-trainer:rapier036-99c2b8e@sha256:c543f238443df5cd1113fe191a877bbe72c19bb1b066ec487360e974ed52d0b4
+            spot-rapier-trainer:rapier036-99c2b8e@sha256:fa97a4e12555d9f9da03405a140feb87d2a67422ac7b90955b9a06929ff0e205
+            spot-rapier-trainer:rapier036-9d3d70e@sha256:f21c966adfaae7000a7cf516ff7cd6bf86e70676d2ad61394c4d69bb877662f2
+            spot-rapier-trainer:rapier036-a1e7d9d@sha256:bb0bd0a18f4a52b7b063715cb147e194eaaf61afc3219882253f8ef4402ae8d0
+            spot-rapier-trainer:rapier036-b09d671@sha256:54f237e9e420e9d9ce660265c6a4874cd7ee07979553acda1d504c954cd23984
+            spot-rapier-trainer:rapier036-c514fef@sha256:3b3f2514b133e20c301de42d616d5bfbfc53bb8f200be7e929e44012e263ef99
+            spot-rapier-trainer:rapier036-cccfbf5@sha256:9a1dd866f4bd08fee1fbf891665c55b7c85d8eba8af743d59bb4fd25428d1828
+            spot-rapier-trainer:rapier036-d635527@sha256:e099eb3f01761b2409a439f1f0f448f753ef8a8fa87f60b48de9f41831183ac7
+            spot-rapier-trainer:rapier036-e5e4df4@sha256:1a2791bba0b70c3f963c8c7d957d90f8788d8a1630077add3406a0336e4b3544
+            spot-rapier-trainer:rapier036-eceb9db@sha256:90b8e20a39392567057c1cc400e83822c2e19d9e7d6f68fd9f473b00be15f3c0
+            spot-rapier-trainer:rapier036-f6527d1-hc@sha256:ce1a8b539b3b0081d6b0fb66463f225536565248b3c59bb00c3971d51e4b80b4
+            spot-rapier-trainer:student-275fd75@sha256:475d265614b614733e4650d7fbd186e5005561e77c17355185d125b252fccd83
+            spot-rapier-trainer:teacher-eval-db470e3@sha256:19e86f9e1de0e73f4a0cb4e302b753f5a4da5cec64c2f2a0e8ffac2ef8b2907e
+            spot-rapier-trainer:v86-metrics-d7a9e69@sha256:bed94925d0071b8ba5932249c3c9bdaf103ad9d0b40347f2fe94159cdb23b11a
+            spot-rapier-trainer:warp-2e65dca@sha256:e7e0feeca7b15e72e287bc62c6efe800bf3b8aafec509f904472ef46ed90994b
+            spot-rapier-trainer:warp-5716523@sha256:40358cb9466b4a50aaf4c7ea6d1af3a0d8e07f0643f9753c6d9d1bce6c3f0a9b
+            spot-rapier-trainer:warp-aa945df@sha256:6dce338134eebff3751472287acd7f841b79fcd670f34a443a4b13a879a26608
+            spot-rapier-trainer:warp-ae8f3d5@sha256:64579e150c00fdb2dee7b1b4f1004e76bcea505c72c03d17f0a193a8134b1a77
+            spot-rapier-trainer@sha256:30da98e35511738ecfc195da27e1ecba4f799b68c390651991f0940bde51e268
+            spot-soft-bench:14c3fb8@sha256:a295697558180f13b5a260037f861ef17734b74e4f6e8b51510870430ce2355e
+            spot-soft-bench:893ff24@sha256:485cc4313c55b5d22d6a62642a81d34acea53e8eb773496c6342fb191ee3994f
+            spot-soft-bench:a4019f9@sha256:faac6f9a4d0af5135276881e060dad1d011dd0a9629db1da94fc410e5acccab9
+            starspace:sha-779ba21
+        run: |
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u x-access-token --password-stdin
+          printf '%s' "$GCP_TOKEN" | skopeo login us-central1-docker.pkg.dev -u oauth2accesstoken --password-stdin
+          if [ -n "$EVENT_NAME" ]; then REFS=$EVENT_NAME:$EVENT_TAG; fi
+          copied=0 unreadable="" failed=""
+          for ref in $REFS; do
+            name=${ref%%[:@]*}
+            digest="" tag=""
+            case $ref in *@*) digest=${ref#*@} ;; esac
+            base=${ref%@*}
+            case $base in *:*) tag=${base#*:} ;; *) tag=sha-${digest:7:12} ;; esac
+            src=docker://ghcr.io/olivecasazza/$name
+            if [ -n "$digest" ]; then src=$src@$digest; else src=$src:$tag; fi
+            if ! want=$(skopeo inspect --raw "$src" 2>/dev/null | sha256sum | cut -d' ' -f1) || ! skopeo inspect --raw "$src" >/dev/null 2>&1; then
+              unreadable="$unreadable $name"; continue
+            fi
+            have=$(skopeo inspect --raw "docker://$DEST/$name:$tag" 2>/dev/null | sha256sum | cut -d' ' -f1)
+            if [ "$have" = "$want" ] || skopeo copy --all --preserve-digests --retry-times 3 "$src" "docker://$DEST/$name:$tag"; then
+              copied=$((copied + 1))
+            else
+              failed="$failed $name:$tag"
+            fi
+          done
+          echo "::notice title=mirror::copied=$copied unreadable=[$(echo $unreadable | tr ' ' '\n' | sort | uniq -c | xargs)] failed=[$failed]"
+          [ -z "$failed" ]
